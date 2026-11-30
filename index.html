@@ -170,6 +170,8 @@
   .modal-card{background:var(--card);border-radius:20px;padding:14px;width:min(96vw,520px);max-height:94vh;display:flex;flex-direction:column;gap:12px}
   .modal-img{overflow:auto;border-radius:12px;background:#fff;min-height:0;flex:1}
   .modal-img img{display:block;width:100%;height:auto}
+  .editbtn{background:none;border:0;cursor:pointer;font-size:1rem;padding:6px;border-radius:8px;opacity:.6}
+  .editbtn:hover{opacity:1;background:var(--field)}
   @media (max-width:480px){.grid{grid-template-columns:1fr}.grid3{grid-template-columns:1fr 1fr}header .month{width:150px}}
 </style>
 </head>
@@ -273,7 +275,7 @@
       <div class="grid">
         <div class="full"><label for="amount">Số tiền (₫)</label><input id="amount" inputmode="numeric" placeholder="0" required></div>
         <div><label for="date">Ngày</label><input type="date" id="date" required></div>
-        <div><label for="desc">Nội dung</label><input id="desc" placeholder="VD: Mua bỉm, đổ xăng..." maxlength="120"></div>
+        <div><label for="desc">Nội dung / ghi chú</label><input id="desc" placeholder="VD: Mua bỉm, đổ xăng..." maxlength="120"></div>
         <div id="wCat"><label for="fCat">Danh mục</label><select id="fCat"></select></div>
         <div id="wMethod"><label for="fMethod" id="lMethod">Nguồn tiền</label><select id="fMethod"></select></div>
         <div id="wFor"><label for="fFor">Chi cho</label><select id="fFor"></select></div>
@@ -400,6 +402,20 @@
     </div>
     <div id="insBody"></div>
   </div>
+</div>
+<div id="editModal" class="modal" hidden role="dialog" aria-label="Sửa ngày và ghi chú">
+  <form class="modal-card" id="qeForm" autocomplete="off">
+    <h2 style="margin:0">✏️ Sửa ngày và ghi chú</h2>
+    <div class="muted" id="qeInfo"></div>
+    <div><label for="qeDate">Ngày</label><input type="date" id="qeDate" required></div>
+    <div><label for="qeNote">Ghi chú / nội dung</label><input id="qeNote" maxlength="120" placeholder="VD: Mua bỉm, đổ xăng..."></div>
+    <div class="row">
+      <button class="btn" type="submit">Lưu</button>
+      <button class="btn ghost" type="button" id="qeCancel">Hủy</button>
+      <span class="spacer"></span>
+      <button class="link" type="button" id="qeFull" style="margin:0">Sửa đầy đủ (cả số tiền…)</button>
+    </div>
+  </form>
 </div>
 <div id="imgModal" class="modal" hidden role="dialog" aria-label="Hình ảnh bảng kê chi hộ">
   <div class="modal-card">
@@ -642,6 +658,7 @@ function txRow(t){
   return`<div class="item${t.warn?" warn":""}"><div class="ico" style="--h:${hueOf(t)}">${iconOf(t)}</div>
     <div class="info" data-edit="${t.id}"><b>${esc(title)}</b><span class="muted">${esc(subtitle(t))}${t.warn?' · <span class="warnTxt">⚠️ Có thể tiết kiệm</span>':""}</span></div>
     <div class="amt${plus?" in":""}">${plus?"+":"−"}${fmt(t.amount)}</div>
+    <button class="editbtn" data-qe="${t.id}" aria-label="Sửa ngày và ghi chú" title="Sửa ngày và ghi chú">✏️</button>
     ${t.type==="expense"?`<button class="wbtn${t.warn?" on":""}" data-warn="${t.id}" aria-label="Đánh dấu có thể tiết kiệm" title="Có thể tiết kiệm">⚠️</button>`:""}
     <button class="del" data-del="${t.id}" aria-label="Xóa">✕</button></div>`;
 }
@@ -723,6 +740,7 @@ $("filter").addEventListener("change",renderTx);
 $("debtScope").addEventListener("change",renderDebt);
 
 document.addEventListener("click",e=>{
+  const qe=e.target.closest("[data-qe]");if(qe)return openQuickEdit(qe.dataset.qe);
   const wb=e.target.closest("[data-warn]");
   if(wb){const x=S.tx.find(y=>y.id===wb.dataset.warn);if(x){x.warn=!x.warn;save();render();if(!$("insight").hidden)renderInsight();toast(x.warn?"Đã đánh dấu: có thể tiết kiệm":"Đã bỏ đánh dấu")}return}
   const oi=e.target.closest("[data-opencat],[data-insight]");
@@ -912,6 +930,7 @@ function analyze(m){
 const insRow=(t,showDate)=>`<div class="item${t.warn?" warn":""}" style="padding:8px 0"><div class="ico" style="--h:${hueOf(t)};width:36px;height:36px;font-size:1.1rem">${iconOf(t)}</div>
   <div class="info" style="cursor:default"><b>${esc(t.desc||t.cat)}</b><span class="muted">${showDate?dmy(t.date)+" · ":""}${esc(t.cat)}${t.warn?' · <span class="warnTxt">⚠️ Có thể tiết kiệm</span>':""}</span></div>
   <div class="amt">${fmt(t.amount)}</div>
+  <button class="editbtn" data-qe="${t.id}" type="button" aria-label="Sửa ngày và ghi chú" title="Sửa ngày và ghi chú">✏️</button>
   <button class="wbtn${t.warn?" on":""}" data-warn="${t.id}" type="button" aria-label="Đánh dấu có thể tiết kiệm" title="Có thể tiết kiệm">⚠️</button></div>`;
 
 function colPath(x,y,w,h,r){r=Math.min(4,w/2,h);return`M${rnd(x)},${rnd(y+h)}V${rnd(y+r)}Q${rnd(x)},${rnd(y)} ${rnd(x+r)},${rnd(y)}H${rnd(x+w-r)}Q${rnd(x+w)},${rnd(y)} ${rnd(x+w)},${rnd(y+r)}V${rnd(y+h)}Z`}
@@ -1142,6 +1161,36 @@ $("imgClose").addEventListener("click",closeImg);
 $("imgModal").addEventListener("click",e=>{if(e.target===$("imgModal"))closeImg()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("imgModal").hidden)closeImg()});
 
+/* ---------- Sửa nhanh ngày và ghi chú ---------- */
+let qeId=null;
+function closeQE(){const m=$("editModal");if(m)m.hidden=true;qeId=null}
+function openQuickEdit(id){
+  const x=S.tx.find(y=>y.id===id);if(!x)return;
+  qeId=id;
+  const kind={expense:"Chi",income:"Thu",repay:"Trả nợ",cardpay:"Trả thẻ"}[x.type]||"";
+  $("qeInfo").textContent=`${kind} ${fmt(x.amount)}${x.cat?" · "+x.cat:""}`;
+  $("qeDate").value=x.date;$("qeNote").value=x.desc||"";
+  $("editModal").hidden=false;
+  setTimeout(()=>$("qeNote").focus(),50);
+}
+$("qeForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const x=S.tx.find(y=>y.id===qeId);if(!x)return closeQE();
+  const date=$("qeDate").value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return $("qeDate").focus();
+  x.date=date;x.desc=$("qeNote").value.trim();
+  save();
+  const mon=date.slice(0,7),moved=mon!==$("month").value&&$("insight").hidden;
+  if(moved)$("month").value=mon;
+  closeQE();render();
+  if(!$("insight").hidden)renderInsight();
+  toast(moved?"Đã lưu, chuyển sang tháng "+mon.split("-").reverse().join("/"):"Đã lưu thay đổi");
+});
+$("qeCancel").addEventListener("click",closeQE);
+$("qeFull").addEventListener("click",()=>{const id=qeId;closeQE();closeInsight();editTx(id)});
+$("editModal").addEventListener("click",e=>{if(e.target===$("editModal"))closeQE()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("editModal").hidden)closeQE()});
+
 /* ---------- Mật khẩu / khóa màn hình ---------- */
 function loadLock(){try{return JSON.parse(localStorage.getItem(LKEY))||null}catch{return null}}
 let LOCK=loadLock(); // {salt, hash, auto}
@@ -1172,7 +1221,7 @@ function renderSecurity(){
 function pwMsg(t){const el=$("pwMsg");el.textContent=t;el.hidden=!t}
 function lockNow(){
   if(!LOCK)return;
-  document.body.classList.add("locked");closeInsight();closeImg();$("lockPw").value="";$("lockMsg").textContent="";go("overview");
+  document.body.classList.add("locked");closeInsight();closeImg();closeQE();$("lockPw").value="";$("lockMsg").textContent="";go("overview");
   setTimeout(()=>$("lockPw").focus(),50);
 }
 $("pwForm").addEventListener("submit",async e=>{
